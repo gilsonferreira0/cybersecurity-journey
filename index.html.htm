@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head>
+<meta http-equiv="content-type" content="text/html; charset=UTF-8">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SOC OPS // Tracker de Missão</title>
+<style>
+  :root{
+    --bg: #0a0e0f;
+    --panel: #0f1517;
+    --panel-2: #131a1c;
+    --line: #1d2a2c;
+    --green: #39ff8f;
+    --green-dim: #1f8a52;
+    --amber: #ffb238;
+    --red: #ff5c5c;
+    --blue: #5ce0ff;
+    --text: #d4e0de;
+    --text-dim: #6b8482;
+    --mono: 'Courier New', 'Consolas', monospace;
+  }
+  *{ box-sizing: border-box; }
+  body{
+    margin:0;
+    background: var(--bg);
+    background-image: radial-gradient(circle at 50% 0%, rgba(57,255,143,0.05), transparent 60%);
+    color: var(--text);
+    font-family: var(--mono);
+    padding: 24px 16px 80px;
+    line-height: 1.5;
+  }
+  .wrap{ max-width: 920px; margin: 0 auto; }
+
+  /* HEADER */
+  .terminal-top{
+    display:flex; justify-content:space-between; align-items:baseline;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 10px; margin-bottom: 20px;
+    flex-wrap: wrap; gap: 8px;
+  }
+  .brand{ font-size: 13px; letter-spacing: 3px; color: var(--text-dim); }
+  .brand b{ color: var(--green); }
+  .clock{ font-size: 12px; color: var(--text-dim); }
+  h1{ font-size: clamp(22px, 5vw, 32px); margin: 4px 0 4px; letter-spacing: 1px; color: #eafff3; }
+  .subtitle{ color: var(--text-dim); font-size: 13px; margin-bottom: 6px; }
+  .deadline-bar{
+    font-size: 11px; color: var(--amber);
+    border: 1px solid rgba(255,178,56,0.3);
+    background: rgba(255,178,56,0.05);
+    padding: 6px 12px; margin-bottom: 22px;
+    display: flex; gap: 20px; flex-wrap: wrap;
+  }
+  .deadline-bar span b{ color: #fff; }
+
+  /* STATUS GRID */
+  .status-grid{
+    display:grid; grid-template-columns: repeat(4, 1fr);
+    gap: 10px; margin-bottom: 22px;
+  }
+  @media (max-width: 600px){ .status-grid{ grid-template-columns: repeat(2,1fr);} }
+  .stat-box{
+    background: var(--panel); border: 1px solid var(--line);
+    padding: 12px 14px; position: relative;
+  }
+  .stat-box::before{
+    content:''; position:absolute; top:0; left:0; width:3px; height:100%;
+    background: var(--green-dim);
+  }
+  .stat-label{ font-size: 10px; color: var(--text-dim); letter-spacing: 2px; }
+  .stat-value{ font-size: 22px; color: var(--green); margin-top: 2px; }
+  .stat-value.amber{ color: var(--amber); }
+
+  /* RANK PANEL */
+  .rank-panel{
+    background: var(--panel); border: 1px solid var(--line);
+    padding: 16px 18px; margin-bottom: 24px;
+  }
+  .rank-row{
+    display:flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 8px; flex-wrap: wrap; gap: 6px;
+  }
+  .rank-name{ color: var(--green); font-size: 16px; letter-spacing: 1px; }
+  .rank-next{ font-size: 11px; color: var(--text-dim); }
+  .xp-bar-outer{ height: 10px; background: #060808; border: 1px solid var(--line); }
+  .xp-bar-inner{ height: 100%; background: linear-gradient(90deg, var(--green-dim), var(--green)); width: 0%; transition: width 0.4s ease; }
+  .xp-footer{ display:flex; justify-content: space-between; font-size:11px; color: var(--text-dim); margin-top: 6px; }
+
+  /* CALENDAR / STREAK */
+  .streak-header{ display:flex; align-items:center; gap:10px; margin-top:16px; margin-bottom: 8px; }
+  .streak-flame{ font-size: 16px; }
+  .streak-label{ font-size:11px; color:var(--text-dim); }
+  .cal-week-row{
+    display:flex; gap:4px; margin-bottom: 6px; align-items: center;
+  }
+  .cal-week-label{
+    font-size: 9px; color: var(--text-dim); width: 28px; flex-shrink:0;
+    letter-spacing: 0.5px;
+  }
+  .cal-day-names{
+    display:flex; gap:4px; margin-bottom: 4px; margin-left: 32px;
+  }
+  .cal-day-name{
+    width: 32px; text-align:center; font-size: 9px;
+    color: var(--text-dim); letter-spacing: 1px;
+  }
+  .day-btn{
+    background: var(--panel-2); border: 1px solid var(--line);
+    color: var(--text-dim); width: 32px; height: 32px;
+    display:flex; align-items:center; justify-content:center;
+    font-size: 10px; cursor:pointer; user-select:none;
+    flex-shrink:0; border-radius: 2px;
+  }
+  .day-btn.today{ border-color: var(--amber); color: var(--amber); }
+  .day-btn.done{ background: rgba(57,255,143,0.12); border-color: var(--green-dim); color: var(--green); }
+  .day-btn.done.today{ border-color: var(--green); }
+  .day-btn.future{ opacity: 0.3; cursor: default; }
+  .day-btn.weekend{ border-color: rgba(255,92,92,0.2); }
+  .day-btn.empty{ background: transparent; border-color: transparent; cursor:default; }
+
+  /* PHASES */
+  .phases-header{
+    font-size: 10px; letter-spacing: 3px; color: var(--text-dim);
+    border-bottom: 1px solid var(--line); padding-bottom: 8px;
+    margin-bottom: 12px; margin-top: 8px;
+  }
+  .phase{
+    background: var(--panel); border: 1px solid var(--line);
+    margin-bottom: 10px; overflow: hidden;
+  }
+  .phase-head{
+    display:flex; justify-content: space-between; align-items:center;
+    padding: 0; cursor:pointer;
+  }
+  .phase-head:hover .phase-head-inner{ background: var(--panel-2); }
+  .phase-head-inner{
+    display:flex; align-items:center; gap:0;
+    width:100%; padding: 12px 14px;
+  }
+  .phase-tag-block{
+    display:flex; align-items:center; justify-content:center;
+    min-width: 110px; padding: 8px 10px;
+    font-size: 9px; letter-spacing: 2px;
+    font-weight: bold; border-right: 1px solid var(--line);
+    margin-right: 14px; color: #fff;
+    text-transform: uppercase;
+  }
+  /* Tag colors per type */
+  .tag-setup    { background: rgba(57,255,143,0.08);  color: var(--green); border-color: var(--green-dim); }
+  .tag-fundacao { background: rgba(92,224,255,0.07);  color: var(--blue); border-color: rgba(92,224,255,0.3); }
+  .tag-soc      { background: rgba(255,178,56,0.08);  color: var(--amber); border-color: rgba(255,178,56,0.3); }
+  .tag-espec    { background: rgba(180,120,255,0.08); color: #c89dff; border-color: rgba(180,120,255,0.3); }
+  .tag-dfir     { background: rgba(255,92,92,0.08);   color: var(--red); border-color: rgba(255,92,92,0.3); }
+  .tag-opcional { background: rgba(100,100,100,0.1);  color: #999; border-color: #333; }
+  .tag-diferen  { background: rgba(92,224,255,0.05);  color: #5ce0ff; border-color: rgba(92,224,255,0.2); }
+  .tag-carreira { background: rgba(57,255,143,0.05);  color: #1f8a52; border-color: rgba(57,255,143,0.15); }
+
+  .phase-info{ flex:1; }
+  .phase-name{ color: #eafff3; font-size: 13px; letter-spacing: 0.5px; font-weight:bold; }
+  .phase-sub{ font-size: 10px; color: var(--text-dim); margin-top: 2px; }
+  .phase-meta{ font-size: 11px; color: var(--text-dim); display:flex; align-items:center; gap:12px; flex-shrink:0; padding-right: 4px; }
+  .phase-progress-mini{ width: 60px; height: 5px; background:#060808; border:1px solid var(--line); }
+  .phase-progress-mini-inner{ height:100%; background: var(--green); width:0%; }
+  .chevron{ color: var(--text-dim); transition: transform 0.2s; font-size: 10px; padding: 0 8px; }
+  .phase.open .chevron{ transform: rotate(90deg); }
+
+  .phase-body{ display:none; padding: 0 14px 12px; border-top: 1px solid var(--line); }
+  .phase.open .phase-body{ display:block; }
+
+  /* COST BADGE */
+  .cost-badge{
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(255,178,56,0.07); border: 1px solid rgba(255,178,56,0.2);
+    color: var(--amber); font-size: 10px; padding: 5px 10px;
+    margin: 10px 0 6px; letter-spacing: 0.5px;
+  }
+  .cost-badge span{ color: var(--text-dim); }
+
+  /* TASKS */
+  .task{
+    display:flex; align-items:flex-start; gap: 10px;
+    padding: 7px 4px;
+    border-bottom: 1px dashed rgba(29,42,44,0.7);
+    font-size: 12px;
+  }
+  .task:last-child{ border-bottom: none; }
+  .task input[type=checkbox]{
+    appearance: none; width: 14px; height: 14px; margin-top: 3px;
+    border: 1px solid var(--text-dim); background: var(--panel-2);
+    cursor: pointer; flex-shrink: 0; position: relative;
+  }
+  .task input[type=checkbox]:checked{ background: var(--green-dim); border-color: var(--green); }
+  .task input[type=checkbox]:checked::after{
+    content:'✓'; position:absolute; top:-3px; left: 1px; font-size: 10px; color:#06120a;
+  }
+  .task label{ cursor:pointer; flex:1; }
+  .task.checked label{ color: var(--text-dim); text-decoration: line-through; }
+  .xp-tag{ font-size: 10px; color: var(--amber); white-space:nowrap; padding-left:8px; }
+
+  /* CHECKPOINT */
+  .checkpoint{
+    margin: 8px 0 14px;
+    border: 1px dashed var(--amber);
+    background: rgba(255,178,56,0.05);
+    padding: 10px 14px; font-size: 12px; color: var(--amber);
+  }
+  .checkpoint b{ letter-spacing: 1px; }
+
+  /* ACTIONS */
+  .actions{ display:flex; gap: 10px; margin-top: 26px; flex-wrap: wrap; }
+  button.cta{
+    background: transparent; border: 1px solid var(--green-dim);
+    color: var(--green); font-family: var(--mono);
+    padding: 10px 16px; cursor: pointer;
+    font-size: 12px; letter-spacing: 1px;
+  }
+  button.cta:hover{ background: rgba(57,255,143,0.08); }
+  button.cta.danger{ border-color: #4a2424; color: var(--red); }
+
+  .log{
+    margin-top: 18px; font-size: 11px; color: var(--text-dim);
+    max-height: 80px; overflow-y: auto;
+    border-top: 1px solid var(--line); padding-top: 8px;
+  }
+  .toast{
+    position: fixed; bottom: 20px; right: 20px;
+    background: var(--panel); border: 1px solid var(--green-dim);
+    color: var(--green); padding: 10px 16px; font-size: 12px;
+    opacity: 0; transform: translateY(10px); transition: all 0.3s;
+    pointer-events: none; z-index: 999;
+  }
+  .toast.show{ opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="terminal-top">
+    <div class="brand">SOC-OPS // <b>TRACKER DE MISSÃO</b></div>
+    <div class="clock" id="clock">24/06/2026 00:20:17</div>
+  </div>
+
+  <h1>De Recruta a SOC Analyst</h1>
+  <div class="subtitle">Operação baseada no método UnixGuy · ritmo: ~2h/dia (seg–sex) · marque tarefas para ganhar XP e subir de patente</div>
+
+  <div class="deadline-bar" id="deadlineBar">
+    <span>📅 Início: <b>23/06/2026</b></span>
+    <span>🏁 Conclusão prevista: <b>~Junho 2028</b></span>
+    <span id="daysLeft">⏱ Faltam: <b>729 dias</b> (104 semanas) para o prazo de 2 anos</span>
+    <span id="investTotal">💰 Investimento total estimado: <b>~R$ 4.800–6.500</b></span>
+  </div>
+
+  <div class="status-grid">
+    <div class="stat-box">
+      <div class="stat-label">XP TOTAL</div>
+      <div class="stat-value" id="xpTotal">0</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">SEMANA ATUAL</div>
+      <div class="stat-value amber" id="weekCounter" style="cursor: pointer;" title="Clique para avançar. Shift+clique para voltar.">1</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">STREAK (dias)</div>
+      <div class="stat-value amber" id="streakCount">0🔥</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">TAREFAS CONCLUÍDAS</div>
+      <div class="stat-value" id="taskCount">0/97</div>
+    </div>
+  </div>
+
+  <div class="rank-panel">
+    <div class="rank-row">
+      <div class="rank-name" id="rankName">TIER 0 — RECRUTA</div>
+      <div class="rank-next" id="rankNext">próxima patente em 100 XP</div>
+    </div>
+    <div class="xp-bar-outer"><div class="xp-bar-inner" id="xpBar" style="width: 0%;"></div></div>
+    <div class="xp-footer"><span id="xpCurrentLabel">0 XP</span><span id="xpNextLabel">100 XP</span></div>
+
+    <div class="streak-header">
+      <span class="streak-flame">🔥</span>
+      <span class="streak-label">CHECK-IN DIÁRIO (seg–sex) — marque os dias em que você estudou:</span>
+    </div>
+    <div class="cal-day-names" id="calDayNames"><div class="cal-day-name">SEG</div><div class="cal-day-name">TER</div><div class="cal-day-name">QUA</div><div class="cal-day-name">QUI</div><div class="cal-day-name">SEX</div></div>
+    <div id="calGrid"><div class="cal-week-row"><div class="cal-week-label">—</div><div class="day-btn future" title="25/05/2026">25</div><div class="day-btn future" title="26/05/2026">26</div><div class="day-btn future" title="27/05/2026">27</div><div class="day-btn future" title="28/05/2026">28</div><div class="day-btn future" title="29/05/2026">29</div></div><div class="cal-week-row"><div class="cal-week-label">—</div><div class="day-btn future" title="01/06/2026">1</div><div class="day-btn future" title="02/06/2026">2</div><div class="day-btn future" title="03/06/2026">3</div><div class="day-btn future" title="04/06/2026">4</div><div class="day-btn future" title="05/06/2026">5</div></div><div class="cal-week-row"><div class="cal-week-label">—</div><div class="day-btn future" title="08/06/2026">8</div><div class="day-btn future" title="09/06/2026">9</div><div class="day-btn future" title="10/06/2026">10</div><div class="day-btn future" title="11/06/2026">11</div><div class="day-btn future" title="12/06/2026">12</div></div><div class="cal-week-row"><div class="cal-week-label">—</div><div class="day-btn future" title="15/06/2026">15</div><div class="day-btn future" title="16/06/2026">16</div><div class="day-btn future" title="17/06/2026">17</div><div class="day-btn future" title="18/06/2026">18</div><div class="day-btn future" title="19/06/2026">19</div></div><div class="cal-week-row"><div class="cal-week-label">S1</div><div class="day-btn future" title="22/06/2026">22</div><div class="day-btn" title="23/06/2026">23</div><div class="day-btn today" title="24/06/2026">24</div><div class="day-btn future" title="25/06/2026">25</div><div class="day-btn future" title="26/06/2026">26</div></div></div>
+  </div>
+
+  <div id="checkpointArea"><div class="checkpoint"><b>📍 CHECKPOINT MÊS 1</b> (semana 4) — Google Cert em andamento (Cursos 1–3 completos) + GitHub criado e publicado.</div></div>
+  <div class="phases-header">// FASES DA MISSÃO</div>
+  <div id="phasesArea"><div class="phase" id="phase_f0"><div class="phase-head">
+      <div class="phase-head-inner">
+        <div class="phase-tag-block tag-setup">SETUP</div>
+        <div class="phase-info">
+          <div class="phase-name">Fase 0 — Setup Inicial</div>
+          <div class="phase-sub">1 semana</div>
+        </div>
+        <div class="phase-meta">
+          <span>0/8</span>
+          <div class="phase-progress-mini">
+            <div class="phase-progress-mini-inner" style="width:0%"></div>
+          </div>
+          <span class="chevron">▶</span>
+        </div>
+      </div>
+    </div><div class="phase-body"><div class="cost-badge">💰 <span>Custo:</span> R$ 0 (gratuito) <span>— Apenas tempo</span></div><div style="font-size: 10px; color: var(--text-dim); margin-bottom: 8px; padding: 0px 4px;">📅 Semana 1</div><div class="task">
+        <input type="checkbox" id="f0_0">
+        <label for="f0_0">Organizar perfil GitHub profissional — foto, bio, pinned repos</label>
+        <span class="xp-tag">+10 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f0_1">
+        <label for="f0_1">Criar repositório cybersecurity-journey com README estruturado</label>
+        <span class="xp-tag">+10 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f0_2">
+        <label for="f0_2">Baixar template de currículo em unixguy.com/free</label>
+        <span class="xp-tag">+5 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f0_3">
+        <label for="f0_3">Otimizar headline do LinkedIn para keywords SOC/cibersegurança</label>
+        <span class="xp-tag">+10 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f0_4">
+        <label for="f0_4">Criar planilha de tracking de vagas (empresa, data, status, contato)</label>
+        <span class="xp-tag">+5 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f0_5">
+        <label for="f0_5">Assinar Coursera Plus (ou verificar acesso via Impacta/desconto)</label>
+        <span class="xp-tag">+5 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f0_6">
+        <label for="f0_6">Mapear MSSPs brasileiros como alvo de candidatura (Stefanini, Tivit, Cipher, Accenture Security)</label>
+        <span class="xp-tag">+10 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f0_7">
+        <label for="f0_7">Entrar em 2–3 comunidades de cibersegurança brasileiras (LinkedIn, Discord, Telegram)</label>
+        <span class="xp-tag">+8 XP</span>
+      </div></div></div><div class="phase" id="phase_f1"><div class="phase-head">
+      <div class="phase-head-inner">
+        <div class="phase-tag-block tag-fundacao">FUNDAÇÃO</div>
+        <div class="phase-info">
+          <div class="phase-name">Fase 1 — Google Cybersecurity Certificate</div>
+          <div class="phase-sub">6 meses · 7h/semana · ~168h total</div>
+        </div>
+        <div class="phase-meta">
+          <span>0/15</span>
+          <div class="phase-progress-mini">
+            <div class="phase-progress-mini-inner" style="width:0%"></div>
+          </div>
+          <span class="chevron">▶</span>
+        </div>
+      </div>
+    </div><div class="phase-body"><div class="cost-badge">💰 <span>Custo:</span> Coursera Plus ~R$ 300–600 (6 meses) <span>— Inclui acesso a todos os 9 cursos + certificado</span></div><div style="font-size: 10px; color: var(--text-dim); margin-bottom: 8px; padding: 0px 4px;">📅 Semanas 1–26 (~6 meses)</div><div class="task">
+        <input type="checkbox" id="f1_0">
+        <label for="f1_0">Curso 1: Fundamentos da Segurança Cibernética (10h)</label>
+        <span class="xp-tag">+20 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f1_1">
+        <label for="f1_1">Curso 2: Jogar com Segurança — Gerenciar Riscos (9h)</label>
+        <span class="xp-tag">+20 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f1_2">
+        <label for="f1_2">Curso 3: Conectar e Proteger — Redes e Segurança de Rede (12h)</label>
+        <span class="xp-tag">+20 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f1_3">
+        <label for="f1_3">Curso 4: Ferramentas de Trabalho — Linux e SQL (23h)</label>
+        <span class="xp-tag">+20 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f1_4">
+        <label for="f1_4">Curso 5: Ativos, Ameaças e Vulnerabilidades (19h)</label>
+        <span class="xp-tag">+20 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f1_5">
+        <label for="f1_5">Curso 6: Soe o Alarme — Detecção e Resposta (18h)</label>
+        <span class="xp-tag">+20 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f1_6">
+        <label for="f1_6">Curso 7: Automatize com Python (25h)</label>
+        <span class="xp-tag">+20 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f1_7">
+        <label for="f1_7">Curso 8: Prepare-se para Empregos em Cibersegurança (11h)</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f1_8">
+        <label for="f1_8">Curso 9: Acelere sua Busca de Emprego com IA (6h)</label>
+        <span class="xp-tag">+10 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f1_9">
+        <label for="f1_9">Labs práticos: Linux (Bash, permissões, logs)</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f1_10">
+        <label for="f1_10">Labs práticos: SQL (filtros, JOINs, análise de logs)</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f1_11">
+        <label for="f1_11">Labs práticos: Python básico para automação de segurança</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f1_12">
+        <label for="f1_12">Escrever notas próprias no Obsidian: 01-foundations/notes.md</label>
+        <span class="xp-tag">+20 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f1_13">
+        <label for="f1_13">Usar IA (Gemini/Claude) para decodificar frameworks complexos do curso</label>
+        <span class="xp-tag">+10 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f1_14">
+        <label for="f1_14">Guardar voucher de 30% para o CompTIA Security+ ao concluir</label>
+        <span class="xp-tag">+5 XP</span>
+      </div></div></div><div class="phase" id="phase_f2a"><div class="phase-head">
+      <div class="phase-head-inner">
+        <div class="phase-tag-block tag-soc">SOC SKILLS</div>
+        <div class="phase-info">
+          <div class="phase-name">Fase 2A — TryHackMe SAL1</div>
+          <div class="phase-sub">1–2 meses · 2–3h/dia · 65–80h total + 5h exame</div>
+        </div>
+        <div class="phase-meta">
+          <span>0/10</span>
+          <div class="phase-progress-mini">
+            <div class="phase-progress-mini-inner" style="width:0%"></div>
+          </div>
+          <span class="chevron">▶</span>
+        </div>
+      </div>
+    </div><div class="phase-body"><div class="cost-badge">💰 <span>Custo:</span> TryHackMe: ~R$ 180–220/mês (plano premium) <span>— Exame SAL1 incluído no plano premium</span></div><div style="font-size: 10px; color: var(--text-dim); margin-bottom: 8px; padding: 0px 4px;">📅 Semanas 27–31 (~1 mês pós-Google Cert)</div><div class="task">
+        <input type="checkbox" id="f2a_0">
+        <label for="f2a_0">Módulo: Foundational Knowledge (revisão do Google Cert)</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f2a_1">
+        <label for="f2a_1">Módulo: Cyber Security Fundamentals</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f2a_2">
+        <label for="f2a_2">Módulo: Common Malicious Behaviour (engenharia social, ataques de rede, web exploits)</label>
+        <span class="xp-tag">+20 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f2a_3">
+        <label for="f2a_3">Módulo: Ferramentas de SOC — SIEM, IDS/IPS, EDR, pacotes de rede</label>
+        <span class="xp-tag">+20 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f2a_4">
+        <label for="f2a_4">Módulo: Workflows e Playbooks de SOC — processos e escalonamento</label>
+        <span class="xp-tag">+20 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f2a_5">
+        <label for="f2a_5">Praticar no ambiente SOC simulado do TryHackMe (mín. 5 incidentes)</label>
+        <span class="xp-tag">+25 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f2a_6">
+        <label for="f2a_6">Documentar análise de pelo menos 1 incidente simulado no GitHub</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f2a_7">
+        <label for="f2a_7">Preparar bullet points de currículo detalhados para SAL1 (Splunk, ELK, Wireshark, PCAP, etc.)</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f2a_8">
+        <label for="f2a_8">Realizar exame prático SAL1 (5h)</label>
+        <span class="xp-tag">+30 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f2a_9">
+        <label for="f2a_9">Tirar certificação SAL1 ✓</label>
+        <span class="xp-tag">+25 XP</span>
+      </div></div></div><div class="phase" id="phase_f2b"><div class="phase-head">
+      <div class="phase-head-inner">
+        <div class="phase-tag-block tag-soc">SOC SKILLS</div>
+        <div class="phase-info">
+          <div class="phase-name">Fase 2B — LetsDefend SOC Analyst Path</div>
+          <div class="phase-sub">1–2 meses · 2–3h/dia</div>
+        </div>
+        <div class="phase-meta">
+          <span>0/7</span>
+          <div class="phase-progress-mini">
+            <div class="phase-progress-mini-inner" style="width:0%"></div>
+          </div>
+          <span class="chevron">▶</span>
+        </div>
+      </div>
+    </div><div class="phase-body"><div class="cost-badge">💰 <span>Custo:</span> LetsDefend: ~R$ 150–280/mês (plano Pro) <span>— O mesmo plano cobre Fase 2.5 (SIEM Engineer Path)</span></div><div style="font-size: 10px; color: var(--text-dim); margin-bottom: 8px; padding: 0px 4px;">📅 Semanas 32–36 (~1–2 meses)</div><div class="task">
+        <input type="checkbox" id="f2b_0">
+        <label for="f2b_0">Completar o SOC Analyst Career Path inteiro</label>
+        <span class="xp-tag">+30 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f2b_1">
+        <label for="f2b_1">Resolver incidentes simulados na plataforma (mín. 10 tickets)</label>
+        <span class="xp-tag">+30 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f2b_2">
+        <label for="f2b_2">Write-up de incidente #1 no GitHub (estrutura: contexto, análise, resposta, lições)</label>
+        <span class="xp-tag">+12 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f2b_3">
+        <label for="f2b_3">Write-up de incidente #2 no GitHub</label>
+        <span class="xp-tag">+12 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f2b_4">
+        <label for="f2b_4">Write-up de incidente #3 no GitHub</label>
+        <span class="xp-tag">+12 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f2b_5">
+        <label for="f2b_5">Usar IA para ajudar a identificar padrões em logs e priorizar alertas</label>
+        <span class="xp-tag">+10 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f2b_6">
+        <label for="f2b_6">Preparar bullet points de currículo detalhados para LetsDefend SOC Path</label>
+        <span class="xp-tag">+12 XP</span>
+      </div></div></div><div class="phase" id="phase_f25"><div class="phase-head">
+      <div class="phase-head-inner">
+        <div class="phase-tag-block tag-espec">ESPECIALIZAÇÃO</div>
+        <div class="phase-info">
+          <div class="phase-name">Fase 2.5 — SIEM Engineer Career Path (LetsDefend)</div>
+          <div class="phase-sub">1–3 meses · 4–12 semanas · 2–4h/dia</div>
+        </div>
+        <div class="phase-meta">
+          <span>0/7</span>
+          <div class="phase-progress-mini">
+            <div class="phase-progress-mini-inner" style="width:0%"></div>
+          </div>
+          <span class="chevron">▶</span>
+        </div>
+      </div>
+    </div><div class="phase-body"><div class="cost-badge">💰 <span>Custo:</span> Coberto pelo plano LetsDefend da Fase 2B <span>— Sem custo adicional se o plano Pro estiver ativo</span></div><div style="font-size: 10px; color: var(--text-dim); margin-bottom: 8px; padding: 0px 4px;">📅 Semanas 37–40 (~1–3 meses)</div><div class="task">
+        <input type="checkbox" id="f25_0">
+        <label for="f25_0">Módulo: SIEM 101 — alertas e fundamentos (5 lições)</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f25_1">
+        <label for="f25_1">Módulo: Network Security no contexto SIEM (9 lições)</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f25_2">
+        <label for="f25_2">Módulo: SIEM Basics, Instalação e Configuração (7 lições)</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f25_3">
+        <label for="f25_3">Praticar com Splunk (criação de queries SPL, dashboards)</label>
+        <span class="xp-tag">+20 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f25_4">
+        <label for="f25_4">Praticar com Wazuh ou QRadar (regras de detecção, correlação)</label>
+        <span class="xp-tag">+20 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f25_5">
+        <label for="f25_5">Criar e documentar 1 caso de uso de detecção no GitHub</label>
+        <span class="xp-tag">+20 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f25_6">
+        <label for="f25_6">Preparar bullet points de currículo detalhados para SIEM Engineer Path</label>
+        <span class="xp-tag">+12 XP</span>
+      </div></div></div><div class="phase" id="phase_f3a"><div class="phase-head">
+      <div class="phase-head-inner">
+        <div class="phase-tag-block tag-dfir">DFIR</div>
+        <div class="phase-info">
+          <div class="phase-name">Fase 3A — Hack The Box CDSA</div>
+          <div class="phase-sub">2–6 meses · exame: 7 dias para concluir e enviar relatório</div>
+        </div>
+        <div class="phase-meta">
+          <span>0/8</span>
+          <div class="phase-progress-mini">
+            <div class="phase-progress-mini-inner" style="width:0%"></div>
+          </div>
+          <span class="chevron">▶</span>
+        </div>
+      </div>
+    </div><div class="phase-body"><div class="cost-badge">💰 <span>Custo:</span> HTB Academy: ~R$ 200–350/mês (Silver/Gold plan) <span>— Exame CDSA: ~USD 220 (~R$ 1.200)</span></div><div style="font-size: 10px; color: var(--text-dim); margin-bottom: 8px; padding: 0px 4px;">📅 Semanas 41–52 (~2–6 meses)</div><div class="task">
+        <input type="checkbox" id="f3a_0">
+        <label for="f3a_0">Completar módulos de treinamento CDSA (SOC + DFIR avançado)</label>
+        <span class="xp-tag">+40 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f3a_1">
+        <label for="f3a_1">Praticar labs de análise forense (memória, disco, logs)</label>
+        <span class="xp-tag">+25 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f3a_2">
+        <label for="f3a_2">Praticar labs de análise de malware e reverse engineering básico</label>
+        <span class="xp-tag">+20 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f3a_3">
+        <label for="f3a_3">Usar IA para refinar código de análise e entender vulnerabilidades de sistema</label>
+        <span class="xp-tag">+10 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f3a_4">
+        <label for="f3a_4">Documentar 2–3 casos de análise forense no GitHub (write-ups detalhados)</label>
+        <span class="xp-tag">+25 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f3a_5">
+        <label for="f3a_5">Preparar bullet points de currículo detalhados para CDSA</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f3a_6">
+        <label for="f3a_6">Realizar exame prático CDSA (7 dias)</label>
+        <span class="xp-tag">+35 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f3a_7">
+        <label for="f3a_7">Tirar certificação CDSA ✓</label>
+        <span class="xp-tag">+35 XP</span>
+      </div></div></div><div class="phase" id="phase_f3b"><div class="phase-head">
+      <div class="phase-head-inner">
+        <div class="phase-tag-block tag-dfir">DFIR</div>
+        <div class="phase-info">
+          <div class="phase-name">Fase 3B — CyberDefenders CCD-L1</div>
+          <div class="phase-sub">12–16 semanas · 6–9h/semana · 70–100h total · 120 dias de acesso</div>
+        </div>
+        <div class="phase-meta">
+          <span>0/8</span>
+          <div class="phase-progress-mini">
+            <div class="phase-progress-mini-inner" style="width:0%"></div>
+          </div>
+          <span class="chevron">▶</span>
+        </div>
+      </div>
+    </div><div class="phase-body"><div class="cost-badge">💰 <span>Custo:</span> CyberDefenders: ~USD 250–350 (~R$ 1.400–1.900) — inclui treinamento + exame <span>— Compra o pacote completo: 120 dias de acesso a labs + exame</span></div><div style="font-size: 10px; color: var(--text-dim); margin-bottom: 8px; padding: 0px 4px;">📅 Semanas 53–64 (~12–16 semanas)</div><div class="task">
+        <input type="checkbox" id="f3b_0">
+        <label for="f3b_0">Módulos: SOC Operations e SIEM aplicado</label>
+        <span class="xp-tag">+20 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f3b_1">
+        <label for="f3b_1">Módulos: Análise Forense Digital (disco, memória, artefatos)</label>
+        <span class="xp-tag">+25 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f3b_2">
+        <label for="f3b_2">Módulos: Detecção em ambiente Cloud</label>
+        <span class="xp-tag">+20 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f3b_3">
+        <label for="f3b_3">Completar trilha CCD-L1 inteira (100h de labs práticos)</label>
+        <span class="xp-tag">+30 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f3b_4">
+        <label for="f3b_4">Documentar aprendizados-chave no GitHub (mín. 3 write-ups)</label>
+        <span class="xp-tag">+20 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f3b_5">
+        <label for="f3b_5">Preparar bullet points de currículo detalhados para CCD-L1 (SOC, SIEM, forense, cloud)</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f3b_6">
+        <label for="f3b_6">Realizar exame prático CCD-L1</label>
+        <span class="xp-tag">+35 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f3b_7">
+        <label for="f3b_7">Tirar certificação CCD-L1 ✓</label>
+        <span class="xp-tag">+35 XP</span>
+      </div></div></div><div class="phase" id="phase_f35"><div class="phase-head">
+      <div class="phase-head-inner">
+        <div class="phase-tag-block tag-opcional">OPCIONAL</div>
+        <div class="phase-info">
+          <div class="phase-name">Fase 3.5 — CompTIA Security+</div>
+          <div class="phase-sub">2–4 semanas de revisão (conteúdo já familiar pelo plano)</div>
+        </div>
+        <div class="phase-meta">
+          <span>0/6</span>
+          <div class="phase-progress-mini">
+            <div class="phase-progress-mini-inner" style="width:0%"></div>
+          </div>
+          <span class="chevron">▶</span>
+        </div>
+      </div>
+    </div><div class="phase-body"><div class="cost-badge">💰 <span>Custo:</span> Voucher com 30% desconto via Google Cert · Exame: ~USD 239 → ~USD 167 (~R$ 920) <span>— Pode ser pulado se já tiver CDSA + CCD — avalie o mercado no momento</span></div><div style="font-size: 10px; color: var(--text-dim); margin-bottom: 8px; padding: 0px 4px;">📅 Semanas 65–68 (após CCD — opcional mas recomendado)</div><div class="task">
+        <input type="checkbox" id="f35_0">
+        <label for="f35_0">Revisar guia oficial CompTIA Security+ (SY0-701)</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f35_1">
+        <label for="f35_1">Usar livro Sybex como referência complementar</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f35_2">
+        <label for="f35_2">Realizar simulados (mín. 300 questões)</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f35_3">
+        <label for="f35_3">Aplicar voucher de 30% conquistado via Google Cert</label>
+        <span class="xp-tag">+5 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f35_4">
+        <label for="f35_4">Realizar exame Security+ (90 questões, 90 minutos)</label>
+        <span class="xp-tag">+30 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f35_5">
+        <label for="f35_5">Tirar certificação Security+ ✓</label>
+        <span class="xp-tag">+25 XP</span>
+      </div></div></div><div class="phase" id="phase_f4"><div class="phase-head">
+      <div class="phase-head-inner">
+        <div class="phase-tag-block tag-diferen">DIFERENCIAL</div>
+        <div class="phase-info">
+          <div class="phase-name">Fase 4 — Cloud (AWS) + GRC (paralelo)</div>
+          <div class="phase-sub">AWS Cloud Practitioner: 1 mês (2h/dia) · GRC Mastery: 1–3 meses</div>
+        </div>
+        <div class="phase-meta">
+          <span>0/10</span>
+          <div class="phase-progress-mini">
+            <div class="phase-progress-mini-inner" style="width:0%"></div>
+          </div>
+          <span class="chevron">▶</span>
+        </div>
+      </div>
+    </div><div class="phase-body"><div class="cost-badge">💰 <span>Custo:</span> AWS CLF-C02: ~R$ 550 (exame) · Curso preparatório Udemy: ~R$ 30–80
+GRC Mastery: verificar grcmastery.com (USD 97–297) <span>— AWS: exame em português via Pearson VUE. Após aprovação: 50% desconto em próximas AWS certs.</span></div><div style="font-size: 10px; color: var(--text-dim); margin-bottom: 8px; padding: 0px 4px;">📅 A partir da semana 37, em paralelo com Fase 2.5+</div><div class="task">
+        <input type="checkbox" id="f4_0">
+        <label for="f4_0">Estudar AWS Skill Builder — Cloud Practitioner Essentials (gratuito)</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f4_1">
+        <label for="f4_1">Curso Udemy preparatório CLF-C02 em português</label>
+        <span class="xp-tag">+10 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f4_2">
+        <label for="f4_2">Semana 1 AWS: Cloud Concepts, modelos de serviço, Well-Architected Framework</label>
+        <span class="xp-tag">+10 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f4_3">
+        <label for="f4_3">Semana 2 AWS: Segurança, conformidade, IAM, modelo de responsabilidade compartilhada</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f4_4">
+        <label for="f4_4">Semana 3 AWS: Compute (EC2, Lambda), Storage (S3, EBS), Database (RDS, DynamoDB)</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f4_5">
+        <label for="f4_5">Semana 4 AWS: Billing, Pricing, suporte + simulados (mín. 200 questões)</label>
+        <span class="xp-tag">+10 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f4_6">
+        <label for="f4_6">Realizar exame AWS CLF-C02 (65 questões, 90 minutos, em português)</label>
+        <span class="xp-tag">+25 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f4_7">
+        <label for="f4_7">Tirar certificação AWS Cloud Practitioner ✓</label>
+        <span class="xp-tag">+25 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f4_8">
+        <label for="f4_8">Completar GRC Mastery (governança, ISO 27001, NIST, gestão de riscos)</label>
+        <span class="xp-tag">+30 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f4_9">
+        <label for="f4_9">Documentar em 05-grc-cloud/ no GitHub</label>
+        <span class="xp-tag">+10 XP</span>
+      </div></div></div><div class="phase" id="phase_f5"><div class="phase-head">
+      <div class="phase-head-inner">
+        <div class="phase-tag-block tag-carreira">CARREIRA</div>
+        <div class="phase-info">
+          <div class="phase-name">Fase 5 — Currículo, Portfólio e Candidaturas</div>
+          <div class="phase-sub">Processo contínuo — mantido e atualizado ao longo de toda a jornada</div>
+        </div>
+        <div class="phase-meta">
+          <span>0/18</span>
+          <div class="phase-progress-mini">
+            <div class="phase-progress-mini-inner" style="width:0%"></div>
+          </div>
+          <span class="chevron">▶</span>
+        </div>
+      </div>
+    </div><div class="phase-body"><div class="cost-badge">💰 <span>Custo:</span> R$ 0 (uso das plataformas já contratadas) <span>— LinkedIn Premium pode acelerar — avalie quando estiver candidatando ativamente</span></div><div style="font-size: 10px; color: var(--text-dim); margin-bottom: 8px; padding: 0px 4px;">📅 Contínuo a partir da semana 27 (pós-Google Cert)</div><div class="task">
+        <input type="checkbox" id="f5_0">
+        <label for="f5_0">Montar currículo v1 com template UnixGuy (unixguy.com/free)</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f5_1">
+        <label for="f5_1">Escrever parágrafo + bullet points detalhados para Google Cert (Splunk, SQL, Python, Linux)</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f5_2">
+        <label for="f5_2">Escrever parágrafo + bullet points detalhados para SAL1 (Splunk, ELK, Wireshark, PCAP, IDS/IPS)</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f5_3">
+        <label for="f5_3">Escrever parágrafo + bullet points detalhados para LetsDefend SOC Path</label>
+        <span class="xp-tag">+12 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f5_4">
+        <label for="f5_4">Escrever parágrafo + bullet points detalhados para CDSA (forense, resposta a incidentes, logs)</label>
+        <span class="xp-tag">+12 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f5_5">
+        <label for="f5_5">Escrever parágrafo + bullet points detalhados para CCD-L1</label>
+        <span class="xp-tag">+12 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f5_6">
+        <label for="f5_6">Revisar erros comuns de currículo (vídeo UnixGuy sobre o tema)</label>
+        <span class="xp-tag">+10 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f5_7">
+        <label for="f5_7">Montar README principal do portfólio GitHub com links para write-ups</label>
+        <span class="xp-tag">+20 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f5_8">
+        <label for="f5_8">Linkar 5+ melhores write-ups de incidentes no README</label>
+        <span class="xp-tag">+10 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f5_9">
+        <label for="f5_9">Criar banco de 5–10 histórias STAR para entrevistas</label>
+        <span class="xp-tag">+25 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f5_10">
+        <label for="f5_10">Preparar respostas técnicas: MITRE ATT&amp;CK, kill chain, phishing, IDS/IPS, SIEM tuning</label>
+        <span class="xp-tag">+20 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f5_11">
+        <label for="f5_11">Estudar uso de IA generativa no contexto SOC (priorização de alertas, análise de logs)</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f5_12">
+        <label for="f5_12">Buscar vagas no LinkedIn com keyword 'cyber' (solo — não 'cyber analyst')</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f5_13">
+        <label for="f5_13">Buscar vagas no LinkedIn com keyword 'soc' (solo)</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f5_14">
+        <label for="f5_14">Pesquisar e candidatar a MSSPs brasileiros: Stefanini, Tivit, Cipher, Accenture Security, ISH</label>
+        <span class="xp-tag">+20 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f5_15">
+        <label for="f5_15">Candidatar a vagas aplicando regra: se tiver 20–30% dos requisitos, aplica mesmo assim</label>
+        <span class="xp-tag">+15 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f5_16">
+        <label for="f5_16">Engajar em comunidades de cibersegurança BR (postar write-ups, interagir, visibilidade)</label>
+        <span class="xp-tag">+10 XP</span>
+      </div><div class="task">
+        <input type="checkbox" id="f5_17">
+        <label for="f5_17">Manter ritmo semanal de candidaturas (mín. 5 vagas/semana quando no modo ativo)</label>
+        <span class="xp-tag">+15 XP</span>
+      </div></div></div></div>
+
+  <div class="actions">
+    <button class="cta" id="exportBtn">⤓ EXPORTAR PROGRESSO (.json)</button>
+    <button class="cta" id="importBtn">⤒ IMPORTAR PROGRESSO</button>
+    <input type="file" id="importFile" style="display:none" accept=".json">
+    <button class="cta danger" id="resetBtn">⟲ RESETAR MISSÃO</button>
+  </div>
+  <div class="log" id="logArea">// log de atividade aparece aqui</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   MISSION DATA
+============================================================ */
+const START_DATE = new Date(2026, 5, 23); // 23 Jun 2026 (month 0-indexed)
+const END_DATE   = new Date(2028, 5, 23); // ~2 years
+
+const DATA = {
+  phases: [
+    {
+      id:"f0", tagKey:"setup", tag:"SETUP",
+      name:"Fase 0 — Setup Inicial",
+      weeks:"Semana 1",
+      duration:"1 semana",
+      cost:"R$ 0 (gratuito)",
+      costNote:"Apenas tempo",
+      tasks:[
+        ["Organizar perfil GitHub profissional — foto, bio, pinned repos", 10],
+        ["Criar repositório cybersecurity-journey com README estruturado", 10],
+        ["Baixar template de currículo em unixguy.com/free", 5],
+        ["Otimizar headline do LinkedIn para keywords SOC/cibersegurança", 10],
+        ["Criar planilha de tracking de vagas (empresa, data, status, contato)", 5],
+        ["Assinar Coursera Plus (ou verificar acesso via Impacta/desconto)", 5],
+        ["Mapear MSSPs brasileiros como alvo de candidatura (Stefanini, Tivit, Cipher, Accenture Security)", 10],
+        ["Entrar em 2–3 comunidades de cibersegurança brasileiras (LinkedIn, Discord, Telegram)", 8],
+      ]
+    },
+    {
+      id:"f1", tagKey:"fundacao", tag:"FUNDAÇÃO",
+      name:"Fase 1 — Google Cybersecurity Certificate",
+      weeks:"Semanas 1–26 (~6 meses)",
+      duration:"6 meses · 7h/semana · ~168h total",
+      cost:"Coursera Plus ~R$ 300–600 (6 meses)",
+      costNote:"Inclui acesso a todos os 9 cursos + certificado",
+      tasks:[
+        ["Curso 1: Fundamentos da Segurança Cibernética (10h)", 20],
+        ["Curso 2: Jogar com Segurança — Gerenciar Riscos (9h)", 20],
+        ["Curso 3: Conectar e Proteger — Redes e Segurança de Rede (12h)", 20],
+        ["Curso 4: Ferramentas de Trabalho — Linux e SQL (23h)", 20],
+        ["Curso 5: Ativos, Ameaças e Vulnerabilidades (19h)", 20],
+        ["Curso 6: Soe o Alarme — Detecção e Resposta (18h)", 20],
+        ["Curso 7: Automatize com Python (25h)", 20],
+        ["Curso 8: Prepare-se para Empregos em Cibersegurança (11h)", 15],
+        ["Curso 9: Acelere sua Busca de Emprego com IA (6h)", 10],
+        ["Labs práticos: Linux (Bash, permissões, logs)", 15],
+        ["Labs práticos: SQL (filtros, JOINs, análise de logs)", 15],
+        ["Labs práticos: Python básico para automação de segurança", 15],
+        ["Escrever notas próprias no Obsidian: 01-foundations/notes.md", 20],
+        ["Usar IA (Gemini/Claude) para decodificar frameworks complexos do curso", 10],
+        ["Guardar voucher de 30% para o CompTIA Security+ ao concluir", 5],
+      ]
+    },
+    {
+      id:"f2a", tagKey:"soc", tag:"SOC SKILLS",
+      name:"Fase 2A — TryHackMe SAL1",
+      weeks:"Semanas 27–31 (~1 mês pós-Google Cert)",
+      duration:"1–2 meses · 2–3h/dia · 65–80h total + 5h exame",
+      cost:"TryHackMe: ~R$ 180–220/mês (plano premium)",
+      costNote:"Exame SAL1 incluído no plano premium",
+      tasks:[
+        ["Módulo: Foundational Knowledge (revisão do Google Cert)", 15],
+        ["Módulo: Cyber Security Fundamentals", 15],
+        ["Módulo: Common Malicious Behaviour (engenharia social, ataques de rede, web exploits)", 20],
+        ["Módulo: Ferramentas de SOC — SIEM, IDS/IPS, EDR, pacotes de rede", 20],
+        ["Módulo: Workflows e Playbooks de SOC — processos e escalonamento", 20],
+        ["Praticar no ambiente SOC simulado do TryHackMe (mín. 5 incidentes)", 25],
+        ["Documentar análise de pelo menos 1 incidente simulado no GitHub", 15],
+        ["Preparar bullet points de currículo detalhados para SAL1 (Splunk, ELK, Wireshark, PCAP, etc.)", 15],
+        ["Realizar exame prático SAL1 (5h)", 30],
+        ["Tirar certificação SAL1 ✓", 25],
+      ]
+    },
+    {
+      id:"f2b", tagKey:"soc", tag:"SOC SKILLS",
+      name:"Fase 2B — LetsDefend SOC Analyst Path",
+      weeks:"Semanas 32–36 (~1–2 meses)",
+      duration:"1–2 meses · 2–3h/dia",
+      cost:"LetsDefend: ~R$ 150–280/mês (plano Pro)",
+      costNote:"O mesmo plano cobre Fase 2.5 (SIEM Engineer Path)",
+      tasks:[
+        ["Completar o SOC Analyst Career Path inteiro", 30],
+        ["Resolver incidentes simulados na plataforma (mín. 10 tickets)", 30],
+        ["Write-up de incidente #1 no GitHub (estrutura: contexto, análise, resposta, lições)", 12],
+        ["Write-up de incidente #2 no GitHub", 12],
+        ["Write-up de incidente #3 no GitHub", 12],
+        ["Usar IA para ajudar a identificar padrões em logs e priorizar alertas", 10],
+        ["Preparar bullet points de currículo detalhados para LetsDefend SOC Path", 12],
+      ]
+    },
+    {
+      id:"f25", tagKey:"espec", tag:"ESPECIALIZAÇÃO",
+      name:"Fase 2.5 — SIEM Engineer Career Path (LetsDefend)",
+      weeks:"Semanas 37–40 (~1–3 meses)",
+      duration:"1–3 meses · 4–12 semanas · 2–4h/dia",
+      cost:"Coberto pelo plano LetsDefend da Fase 2B",
+      costNote:"Sem custo adicional se o plano Pro estiver ativo",
+      tasks:[
+        ["Módulo: SIEM 101 — alertas e fundamentos (5 lições)", 15],
+        ["Módulo: Network Security no contexto SIEM (9 lições)", 15],
+        ["Módulo: SIEM Basics, Instalação e Configuração (7 lições)", 15],
+        ["Praticar com Splunk (criação de queries SPL, dashboards)", 20],
+        ["Praticar com Wazuh ou QRadar (regras de detecção, correlação)", 20],
+        ["Criar e documentar 1 caso de uso de detecção no GitHub", 20],
+        ["Preparar bullet points de currículo detalhados para SIEM Engineer Path", 12],
+      ]
+    },
+    {
+      id:"f3a", tagKey:"dfir", tag:"DFIR",
+      name:"Fase 3A — Hack The Box CDSA",
+      weeks:"Semanas 41–52 (~2–6 meses)",
+      duration:"2–6 meses · exame: 7 dias para concluir e enviar relatório",
+      cost:"HTB Academy: ~R$ 200–350/mês (Silver/Gold plan)",
+      costNote:"Exame CDSA: ~USD 220 (~R$ 1.200)",
+      tasks:[
+        ["Completar módulos de treinamento CDSA (SOC + DFIR avançado)", 40],
+        ["Praticar labs de análise forense (memória, disco, logs)", 25],
+        ["Praticar labs de análise de malware e reverse engineering básico", 20],
+        ["Usar IA para refinar código de análise e entender vulnerabilidades de sistema", 10],
+        ["Documentar 2–3 casos de análise forense no GitHub (write-ups detalhados)", 25],
+        ["Preparar bullet points de currículo detalhados para CDSA", 15],
+        ["Realizar exame prático CDSA (7 dias)", 35],
+        ["Tirar certificação CDSA ✓", 35],
+      ]
+    },
+    {
+      id:"f3b", tagKey:"dfir", tag:"DFIR",
+      name:"Fase 3B — CyberDefenders CCD-L1",
+      weeks:"Semanas 53–64 (~12–16 semanas)",
+      duration:"12–16 semanas · 6–9h/semana · 70–100h total · 120 dias de acesso",
+      cost:"CyberDefenders: ~USD 250–350 (~R$ 1.400–1.900) — inclui treinamento + exame",
+      costNote:"Compra o pacote completo: 120 dias de acesso a labs + exame",
+      tasks:[
+        ["Módulos: SOC Operations e SIEM aplicado", 20],
+        ["Módulos: Análise Forense Digital (disco, memória, artefatos)", 25],
+        ["Módulos: Detecção em ambiente Cloud", 20],
+        ["Completar trilha CCD-L1 inteira (100h de labs práticos)", 30],
+        ["Documentar aprendizados-chave no GitHub (mín. 3 write-ups)", 20],
+        ["Preparar bullet points de currículo detalhados para CCD-L1 (SOC, SIEM, forense, cloud)", 15],
+        ["Realizar exame prático CCD-L1", 35],
+        ["Tirar certificação CCD-L1 ✓", 35],
+      ]
+    },
+    {
+      id:"f35", tagKey:"opcional", tag:"OPCIONAL",
+      name:"Fase 3.5 — CompTIA Security+",
+      weeks:"Semanas 65–68 (após CCD — opcional mas recomendado)",
+      duration:"2–4 semanas de revisão (conteúdo já familiar pelo plano)",
+      cost:"Voucher com 30% desconto via Google Cert · Exame: ~USD 239 → ~USD 167 (~R$ 920)",
+      costNote:"Pode ser pulado se já tiver CDSA + CCD — avalie o mercado no momento",
+      tasks:[
+        ["Revisar guia oficial CompTIA Security+ (SY0-701)", 15],
+        ["Usar livro Sybex como referência complementar", 15],
+        ["Realizar simulados (mín. 300 questões)", 15],
+        ["Aplicar voucher de 30% conquistado via Google Cert", 5],
+        ["Realizar exame Security+ (90 questões, 90 minutos)", 30],
+        ["Tirar certificação Security+ ✓", 25],
+      ]
+    },
+    {
+      id:"f4", tagKey:"diferen", tag:"DIFERENCIAL",
+      name:"Fase 4 — Cloud (AWS) + GRC (paralelo)",
+      weeks:"A partir da semana 37, em paralelo com Fase 2.5+",
+      duration:"AWS Cloud Practitioner: 1 mês (2h/dia) · GRC Mastery: 1–3 meses",
+      cost:"AWS CLF-C02: ~R$ 550 (exame) · Curso preparatório Udemy: ~R$ 30–80\nGRC Mastery: verificar grcmastery.com (USD 97–297)",
+      costNote:"AWS: exame em português via Pearson VUE. Após aprovação: 50% desconto em próximas AWS certs.",
+      tasks:[
+        ["Estudar AWS Skill Builder — Cloud Practitioner Essentials (gratuito)", 15],
+        ["Curso Udemy preparatório CLF-C02 em português", 10],
+        ["Semana 1 AWS: Cloud Concepts, modelos de serviço, Well-Architected Framework", 10],
+        ["Semana 2 AWS: Segurança, conformidade, IAM, modelo de responsabilidade compartilhada", 15],
+        ["Semana 3 AWS: Compute (EC2, Lambda), Storage (S3, EBS), Database (RDS, DynamoDB)", 15],
+        ["Semana 4 AWS: Billing, Pricing, suporte + simulados (mín. 200 questões)", 10],
+        ["Realizar exame AWS CLF-C02 (65 questões, 90 minutos, em português)", 25],
+        ["Tirar certificação AWS Cloud Practitioner ✓", 25],
+        ["Completar GRC Mastery (governança, ISO 27001, NIST, gestão de riscos)", 30],
+        ["Documentar em 05-grc-cloud/ no GitHub", 10],
+      ]
+    },
+    {
+      id:"f5", tagKey:"carreira", tag:"CARREIRA",
+      name:"Fase 5 — Currículo, Portfólio e Candidaturas",
+      weeks:"Contínuo a partir da semana 27 (pós-Google Cert)",
+      duration:"Processo contínuo — mantido e atualizado ao longo de toda a jornada",
+      cost:"R$ 0 (uso das plataformas já contratadas)",
+      costNote:"LinkedIn Premium pode acelerar — avalie quando estiver candidatando ativamente",
+      tasks:[
+        ["Montar currículo v1 com template UnixGuy (unixguy.com/free)", 15],
+        ["Escrever parágrafo + bullet points detalhados para Google Cert (Splunk, SQL, Python, Linux)", 15],
+        ["Escrever parágrafo + bullet points detalhados para SAL1 (Splunk, ELK, Wireshark, PCAP, IDS/IPS)", 15],
+        ["Escrever parágrafo + bullet points detalhados para LetsDefend SOC Path", 12],
+        ["Escrever parágrafo + bullet points detalhados para CDSA (forense, resposta a incidentes, logs)", 12],
+        ["Escrever parágrafo + bullet points detalhados para CCD-L1", 12],
+        ["Revisar erros comuns de currículo (vídeo UnixGuy sobre o tema)", 10],
+        ["Montar README principal do portfólio GitHub com links para write-ups", 20],
+        ["Linkar 5+ melhores write-ups de incidentes no README", 10],
+        ["Criar banco de 5–10 histórias STAR para entrevistas", 25],
+        ["Preparar respostas técnicas: MITRE ATT&CK, kill chain, phishing, IDS/IPS, SIEM tuning", 20],
+        ["Estudar uso de IA generativa no contexto SOC (priorização de alertas, análise de logs)", 15],
+        ["Buscar vagas no LinkedIn com keyword 'cyber' (solo — não 'cyber analyst')", 15],
+        ["Buscar vagas no LinkedIn com keyword 'soc' (solo)", 15],
+        ["Pesquisar e candidatar a MSSPs brasileiros: Stefanini, Tivit, Cipher, Accenture Security, ISH", 20],
+        ["Candidatar a vagas aplicando regra: se tiver 20–30% dos requisitos, aplica mesmo assim", 15],
+        ["Engajar em comunidades de cibersegurança BR (postar write-ups, interagir, visibilidade)", 10],
+        ["Manter ritmo semanal de candidaturas (mín. 5 vagas/semana quando no modo ativo)", 15],
+      ]
+    },
+  ],
+
+  ranks:[
+    { min:0,    name:"TIER 0 — RECRUTA" },
+    { min:100,  name:"TIER 1 — SOC TRAINEE" },
+    { min:300,  name:"TIER 2 — SOC ANALYST JR" },
+    { min:600,  name:"TIER 3 — SIEM SPECIALIST" },
+    { min:900,  name:"TIER 4 — INCIDENT RESPONDER" },
+    { min:1200, name:"TIER 5 — DFIR ANALYST" },
+    { min:1500, name:"TIER 6 — JOB READY 🎯" },
+  ],
+
+  checkpoints:[
+    { afterWeek:4,  title:"CHECKPOINT MÊS 1", desc:"Google Cert em andamento (Cursos 1–3 completos) + GitHub criado e publicado." },
+    { afterWeek:8,  title:"CHECKPOINT MÊS 2", desc:"Google Cert: Cursos 1–6 completos. Primeiro contato com Splunk e análise de logs." },
+    { afterWeek:13, title:"CHECKPOINT MÊS 3", desc:"Google Cert quase completo. Currículo v1 rascunhado. GitHub com README." },
+    { afterWeek:17, title:"CHECKPOINT MÊS 4", desc:"Google Cert concluído + voucher Security+ guardado. TryHackMe SAL1 iniciado." },
+    { afterWeek:22, title:"CHECKPOINT MÊS 5", desc:"SAL1 concluído ou em fase final. Primeiro write-up publicado no GitHub." },
+    { afterWeek:26, title:"CHECKPOINT MÊS 6", desc:"SAL1 certificado ✓. LetsDefend SOC Path iniciado. 3+ write-ups no GitHub. Candidaturas iniciadas." },
+    { afterWeek:30, title:"CHECKPOINT MÊS 7", desc:"LetsDefend SOC Path concluído. SIEM Engineer iniciado. 5+ write-ups. Candidaturas ativas." },
+    { afterWeek:35, title:"CHECKPOINT MÊS 8–9", desc:"SIEM Engineer concluído. AWS CLF-C02 em estudo paralelo. Currículo v2 com keywords técnicas." },
+    { afterWeek:44, title:"CHECKPOINT MÊS 10–12", desc:"AWS Cloud Practitioner ✓. HTB CDSA em andamento avançado." },
+    { afterWeek:52, title:"CHECKPOINT MÊS 12–14", desc:"CDSA concluído ✓. CCD-L1 iniciado. Portfólio robusto. Entrevistas ativas." },
+    { afterWeek:64, title:"CHECKPOINT MÊS 16–17", desc:"CCD-L1 concluído ✓. Security+ (opcional). Candidaturas agressivas. Objetivo: primeira vaga SOC." },
+  ]
+};
+
+/* ============================================================
+   STATE
+============================================================ */
+const STORAGE_KEY = "soc_ops_v2";
+let state = loadState();
+
+function defaultState(){
+  const tasks = {};
+  DATA.phases.forEach(p => p.tasks.forEach((t,i) => tasks[p.id+"_"+i] = false));
+  return { tasks, days:{}, week:1, log:[] };
+}
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return defaultState();
+    const p = JSON.parse(raw);
+    const d = defaultState();
+    return Object.assign(d, p, { tasks: Object.assign(d.tasks, p.tasks||{}) });
+  }catch(e){ return defaultState(); }
+}
+function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+function totalXP(){
+  let xp=0;
+  DATA.phases.forEach(p => p.tasks.forEach((t,i)=>{ if(state.tasks[p.id+"_"+i]) xp+=t[1]; }));
+  return xp;
+}
+function totalTasksDone(){
+  let done=0,total=0;
+  DATA.phases.forEach(p => p.tasks.forEach((t,i)=>{ total++; if(state.tasks[p.id+"_"+i]) done++; }));
+  return {done,total};
+}
+function currentRank(xp){
+  let rank=DATA.ranks[0], next=null;
+  for(let i=0;i<DATA.ranks.length;i++){
+    if(xp>=DATA.ranks[i].min) rank=DATA.ranks[i];
+    if(xp<DATA.ranks[i].min){ next=DATA.ranks[i]; break; }
+  }
+  return {rank,next};
+}
+
+/* ============================================================
+   CLOCK + DEADLINE
+============================================================ */
+function renderClock(){
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleDateString('pt-BR') + ' ' + now.toLocaleTimeString('pt-BR');
+}
+function renderDeadline(){
+  const now = new Date();
+  const msLeft = END_DATE - now;
+  const daysLeft = Math.max(0, Math.floor(msLeft / 86400000));
+  const weeksLeft = Math.floor(daysLeft / 7);
+  document.getElementById('daysLeft').innerHTML =
+    `⏱ Faltam: <b>${daysLeft} dias</b> (${weeksLeft} semanas) para o prazo de 2 anos`;
+}
+
+/* ============================================================
+   CALENDAR — week-based, Mon–Fri only
+============================================================ */
+function getWeekStart(date){
+  // Returns the Monday of the week containing `date`
+  const d = new Date(date);
+  const day = d.getDay(); // 0=Sun,1=Mon,...,6=Sat
+  const diff = (day === 0) ? -6 : 1 - day;
+  d.setDate(d.getDate() + diff);
+  d.setHours(0,0,0,0);
+  return d;
+}
+
+function renderCalendar(){
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  const todayKey = toKey(today);
+
+  // Show last 4 weeks + current week = up to 5 weeks
+  const calGrid = document.getElementById('calGrid');
+  const calDayNames = document.getElementById('calDayNames');
+  calGrid.innerHTML = '';
+  calDayNames.innerHTML = '';
+
+  // Day name headers
+  ['SEG','TER','QUA','QUI','SEX'].forEach(d => {
+    const el = document.createElement('div');
+    el.className = 'cal-day-name';
+    el.textContent = d;
+    calDayNames.appendChild(el);
+  });
+
+  // Build 5-week grid ending this week
+  const currentMonday = getWeekStart(today);
+  for(let w=4; w>=0; w--){
+    const weekStart = new Date(currentMonday);
+    weekStart.setDate(weekStart.getDate() - w*7);
+
+    const weekEnd = new Date(weekStart);
+    weekEnd.setDate(weekEnd.getDate() + 4); // Friday
+
+    // Week label: "S1", "S2" ... based on distance from mission start
+    const missionMonday = getWeekStart(START_DATE);
+    const weekNum = Math.floor((weekStart - missionMonday) / (7*86400000)) + 1;
+    const labelText = weekNum > 0 ? 'S'+weekNum : '—';
+
+    const row = document.createElement('div');
+    row.className = 'cal-week-row';
+
+    const weekLabel = document.createElement('div');
+    weekLabel.className = 'cal-week-label';
+    weekLabel.textContent = labelText;
+    row.appendChild(weekLabel);
+
+    for(let d=0; d<5; d++){
+      const dayDate = new Date(weekStart);
+      dayDate.setDate(dayDate.getDate() + d);
+      const key = toKey(dayDate);
+      const isFuture = dayDate > today;
+      const isToday = key === todayKey;
+      const isDone = !!state.days[key];
+      const isBeforeStart = dayDate < START_DATE;
+
+      const btn = document.createElement('div');
+      let cls = 'day-btn';
+      if(isFuture || isBeforeStart) cls += ' future';
+      else if(isDone) cls += ' done';
+      if(isToday) cls += ' today';
+
+      btn.className = cls;
+      btn.textContent = dayDate.getDate();
+      btn.title = dayDate.toLocaleDateString('pt-BR');
+
+      if(!isFuture && !isBeforeStart){
+        btn.onclick = () => {
+          state.days[key] = !state.days[key];
+          saveState();
+          renderCalendar();
+          renderStatus();
+          addLog(state.days[key]
+            ? "Check-in: " + dayDate.toLocaleDateString('pt-BR')
+            : "Check-in removido: " + dayDate.toLocaleDateString('pt-BR'));
+          if(state.days[key]) showToast("Check-in registrado ✓ " + dayDate.toLocaleDateString('pt-BR'));
+        };
+      }
+      row.appendChild(btn);
+    }
+    calGrid.appendChild(row);
+  }
+}
+
+function toKey(d){ return d.toISOString().slice(0,10); }
+
+function computeStreak(){
+  let streak=0;
+  let d = new Date();
+  d.setHours(0,0,0,0);
+  // Only count weekdays
+  while(true){
+    const key = toKey(d);
+    const dow = d.getDay();
+    if(dow === 0 || dow === 6){ d.setDate(d.getDate()-1); continue; } // skip weekends
+    if(state.days[key]){ streak++; d.setDate(d.getDate()-1); }
+    else break;
+  }
+  return streak;
+}
+
+/* ============================================================
+   STATUS
+============================================================ */
+function renderStatus(){
+  const xp = totalXP();
+  const {done,total} = totalTasksDone();
+  document.getElementById('xpTotal').textContent = xp;
+  document.getElementById('taskCount').textContent = done+"/"+total;
+  document.getElementById('weekCounter').textContent = state.week;
+  document.getElementById('streakCount').textContent = computeStreak()+"🔥";
+
+  const {rank,next} = currentRank(xp);
+  document.getElementById('rankName').textContent = rank.name;
+  const nextMin = next ? next.min : rank.min;
+  document.getElementById('rankNext').textContent = next
+    ? ("próxima patente em "+(nextMin-xp)+" XP")
+    : "✦ PATENTE MÁXIMA";
+  const rankIdx = DATA.ranks.indexOf(rank);
+  const prevMin = DATA.ranks[Math.max(0,rankIdx)].min;
+  const span = next ? (nextMin-prevMin) : 1;
+  const pct = next ? Math.min(100,((xp-prevMin)/span)*100) : 100;
+  document.getElementById('xpBar').style.width = pct+"%";
+  document.getElementById('xpCurrentLabel').textContent = xp+" XP";
+  document.getElementById('xpNextLabel').textContent = (next?next.min:xp)+" XP";
+}
+
+/* ============================================================
+   PHASES
+============================================================ */
+const TAG_CLASSES = {
+  setup:"tag-setup", fundacao:"tag-fundacao", soc:"tag-soc",
+  espec:"tag-espec", dfir:"tag-dfir", opcional:"tag-opcional",
+  diferen:"tag-diferen", carreira:"tag-carreira"
+};
+
+function phaseProgress(phase){
+  let done=0;
+  phase.tasks.forEach((t,i)=>{ if(state.tasks[phase.id+"_"+i]) done++; });
+  return {done, total:phase.tasks.length, pct:Math.round((done/phase.tasks.length)*100)};
+}
+
+function renderPhases(){
+  const area = document.getElementById('phasesArea');
+  area.innerHTML='';
+  DATA.phases.forEach(phase => {
+    const prog = phaseProgress(phase);
+    const div = document.createElement('div');
+    div.className='phase'; div.id='phase_'+phase.id;
+
+    const tagClass = TAG_CLASSES[phase.tagKey] || 'tag-setup';
+
+    const head = document.createElement('div');
+    head.className='phase-head';
+    head.innerHTML=`
+      <div class="phase-head-inner">
+        <div class="phase-tag-block ${tagClass}">${phase.tag}</div>
+        <div class="phase-info">
+          <div class="phase-name">${phase.name}</div>
+          <div class="phase-sub">${phase.duration}</div>
+        </div>
+        <div class="phase-meta">
+          <span>${prog.done}/${prog.total}</span>
+          <div class="phase-progress-mini">
+            <div class="phase-progress-mini-inner" style="width:${prog.pct}%"></div>
+          </div>
+          <span class="chevron">▶</span>
+        </div>
+      </div>
+    `;
+    head.onclick = () => div.classList.toggle('open');
+
+    const body = document.createElement('div');
+    body.className='phase-body';
+
+    // Cost badge
+    const costEl = document.createElement('div');
+    costEl.className='cost-badge';
+    costEl.innerHTML = `💰 <span>Custo:</span> ${phase.cost}${phase.costNote ? ' <span>— '+phase.costNote+'</span>' : ''}`;
+    body.appendChild(costEl);
+
+    // Timeline note
+    const timeEl = document.createElement('div');
+    timeEl.style.cssText='font-size:10px;color:var(--text-dim);margin-bottom:8px;padding:0 4px;';
+    timeEl.textContent = '📅 ' + phase.weeks;
+    body.appendChild(timeEl);
+
+    phase.tasks.forEach((t,i) => {
+      const taskId = phase.id+"_"+i;
+      const checked = !!state.tasks[taskId];
+      const row = document.createElement('div');
+      row.className='task'+(checked?' checked':'');
+      row.innerHTML=`
+        <input type="checkbox" id="${taskId}" ${checked?'checked':''}>
+        <label for="${taskId}">${t[0]}</label>
+        <span class="xp-tag">+${t[1]} XP</span>
+      `;
+      const cb = row.querySelector('input');
+      cb.onchange = () => {
+        state.tasks[taskId] = cb.checked;
+        saveState();
+        row.classList.toggle('checked', cb.checked);
+        renderStatus();
+        updatePhaseMeta(phase, head);
+        if(cb.checked){
+          showToast("+"+t[1]+" XP — "+t[0].slice(0,40));
+          addLog("✓ "+t[0]+" (+"+t[1]+" XP)");
+        } else {
+          addLog("✗ "+t[0]);
+        }
+      };
+      body.appendChild(row);
+    });
+
+    div.appendChild(head);
+    div.appendChild(body);
+    area.appendChild(div);
+  });
+}
+
+function updatePhaseMeta(phase, headEl){
+  const prog = phaseProgress(phase);
+  const meta = headEl.querySelector('.phase-meta');
+  meta.querySelector('span').textContent = prog.done+"/"+prog.total;
+  meta.querySelector('.phase-progress-mini-inner').style.width = prog.pct+"%";
+}
+
+/* ============================================================
+   CHECKPOINTS
+============================================================ */
+function renderCheckpoints(){
+  const area = document.getElementById('checkpointArea');
+  area.innerHTML='';
+  const cp = DATA.checkpoints.find(c=>c.afterWeek===state.week) || DATA.checkpoints.find(c=>c.afterWeek>=state.week);
+  if(!cp) return;
+  const div = document.createElement('div');
+  div.className='checkpoint';
+  div.innerHTML=`<b>📍 ${cp.title}</b> (semana ${cp.afterWeek}) — ${cp.desc}`;
+  area.appendChild(div);
+}
+
+/* ============================================================
+   WEEK CONTROL
+============================================================ */
+function renderWeekControls(){
+  const wc = document.getElementById('weekCounter');
+  wc.style.cursor='pointer';
+  wc.title='Clique para avançar. Shift+clique para voltar.';
+  wc.onclick=(e)=>{
+    if(e.shiftKey) state.week=Math.max(1,state.week-1);
+    else state.week=Math.min(70,state.week+1);
+    saveState();
+    renderStatus();
+    renderCheckpoints();
+    addLog("Semana ajustada: "+state.week);
+  };
+}
+
+/* ============================================================
+   LOG + TOAST
+============================================================ */
+function addLog(msg){
+  const now=new Date();
+  state.log.unshift("["+now.toLocaleTimeString('pt-BR')+"] "+msg);
+  state.log=state.log.slice(0,40);
+  saveState();
+  renderLog();
+}
+function renderLog(){
+  document.getElementById('logArea').innerHTML =
+    state.log.length ? state.log.join('<br>') : '// log de atividade aparece aqui';
+}
+let toastT;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastT);
+  toastT=setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+/* ============================================================
+   EXPORT / IMPORT / RESET
+============================================================ */
+document.getElementById('exportBtn').onclick=()=>{
+  const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download='soc-ops-progress.json'; a.click();
+  URL.revokeObjectURL(url);
+  addLog("Progresso exportado.");
+};
+document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();
+document.getElementById('importFile').onchange=(e)=>{
+  const file=e.target.files[0]; if(!file) return;
+  const r=new FileReader();
+  r.onload=(ev)=>{
+    try{
+      const imp=JSON.parse(ev.target.result);
+      state=Object.assign(defaultState(),imp,{tasks:Object.assign(defaultState().tasks,imp.tasks||{})});
+      saveState(); renderAll();
+      addLog("Progresso importado."); showToast("Importado ✓");
+    }catch(err){ alert("Arquivo inválido."); }
+  };
+  r.readAsText(file);
+};
+document.getElementById('resetBtn').onclick=()=>{
+  if(confirm("Resetar toda a missão? Exporte antes se quiser guardar o progresso.")){
+    state=defaultState(); saveState(); renderAll(); addLog("Missão resetada.");
+  }
+};
+
+/* ============================================================
+   INIT
+============================================================ */
+function renderAll(){
+  renderStatus();
+  renderCalendar();
+  renderPhases();
+  renderCheckpoints();
+  renderLog();
+  renderWeekControls();
+  renderDeadline();
+}
+renderClock();
+setInterval(renderClock,1000);
+setInterval(renderDeadline,60000);
+renderAll();
+</script>
+
+
+</body></html>
